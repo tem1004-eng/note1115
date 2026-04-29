@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>주일학교 출석부</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#56ab2f">
+    <link rel="apple-touch-icon" href="icon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        /* ============================================== */
+        /* 화면용 기본 스타일 */
+        /* ============================================== */
+        body { margin: 0; font-family: 'Noto Sans KR', sans-serif; background-color: #f4f7f6; display: flex; justify-content: center; -webkit-tap-highlight-color: transparent; }
+        #app-container { width: 100%; max-width: 480px; background-color: #fff; min-height: 100vh; position: relative; box-shadow: 0 0 15px rgba(0,0,0,0.05); display: flex; flex-direction: column; }
+        
+        .header { 
+            position: relative; background: linear-gradient(135deg, #a8e063 0%, #56ab2f 100%);
+            padding: calc(30px + env(safe-area-inset-top)) 20px 25px; color: white; text-align: center; 
+            border-bottom-left-radius: 25px; border-bottom-right-radius: 25px; box-shadow: 0 4px 10px rgba(86, 171, 47, 0.2); 
+        }
+        .header-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+        .title-area { text-align: left; }
+        .title-area h2 { margin: 0 0 10px 0; font-size: 1.4em; font-weight: 700; letter-spacing: -0.5px; text-shadow: 1px 1px 3px rgba(0,0,0,0.2); }
+        
+        .memo-toggle-btn { font-size: 0.8em; background: rgba(255,255,255,0.9); border: none; color: #2e7d32; font-weight: 700; padding: 6px 12px; border-radius: 12px; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.1); display: flex; align-items: center; gap: 4px; transition: transform 0.1s; }
+        .memo-toggle-btn:active { transform: scale(0.95); }
+
+        .teacher-profile { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+        .teacher-img { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.2); cursor: pointer; background-color: rgba(255,255,255,0.3); }
+        .teacher-name { font-size: 0.85em; font-weight: 700; text-shadow: 1px 1px 3px rgba(0,0,0,0.5); text-align: center; min-width: 60px; }
+
+        .header-controls { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin-top: 10px; }
+        .current-date-display { font-size: 1.1em; font-weight: 500; background: rgba(0,0,0,0.25); display: inline-block; padding: 6px 18px; border-radius: 20px; cursor: pointer; backdrop-filter: blur(2px); border: 1px solid rgba(255,255,255,0.2); margin: 0; }
+        
+        .action-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 5px; }
+        .inquiry-btn, .sms-btn, .print-btn, .backup-btn { background: #fff; border: none; padding: 8px 12px; border-radius: 20px; font-weight: 700; font-size: 0.9em; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 4px; transition: transform 0.1s; }
+        .inquiry-btn:active, .sms-btn:active, .print-btn:active, .backup-btn:active { transform: scale(0.95); }
+        .inquiry-btn { color: #2e7d32; }
+        .sms-btn { color: #1565C0; } 
+        .print-btn { color: #E65100; } 
+        .backup-btn { color: #6A1B9A; }
+        
+        .class-info { margin-top: 15px; font-size: 1.05em; font-weight: 500; color: white; line-height: 1.8; text-shadow: 1px 1px 3px rgba(0,0,0,0.4); }
+        .editable { display: inline-block; min-width: 40px; border-bottom: 1px dashed rgba(255,255,255,0.6); outline: none; font-weight: 700; padding: 0 2px; cursor: text; }
+        .editable:focus { background: rgba(0,0,0,0.3); border-bottom: 1px solid transparent; border-radius: 4px; }
+        .editable:empty:before { content: attr(data-placeholder); color: rgba(255,255,255,0.7); font-weight: 400; }
+
+        .list-container { padding: 20px; padding-bottom: calc(100px + env(safe-area-inset-bottom)); flex-grow: 1; }
+        .summary-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 0 5px; }
+        .attendance-summary { font-weight: 700; font-size: 0.9em; }
+        .setting-btn { background: #e8f5e9; border: 1px solid #c8e6c9; padding: 6px 12px; border-radius: 12px; font-size: 0.85em; font-weight: 700; color: #2e7d32; cursor: pointer; display: flex; align-items: center; gap: 4px; }
+
+        .student-card { background: #fff; border: 1px solid #f0f0f0; border-radius: 16px; padding: 15px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 8px rgba(0,0,0,0.03); flex-wrap: wrap; gap: 15px; }
+        .student-info { flex: 1; min-width: 140px; display: flex; align-items: center; gap: 12px; }
+        .list-student-img { width: 45px; height: 45px; border-radius: 50%; object-fit: cover; border: 1px solid #eee; background-color: #f8f9fa; }
+        .student-text-info { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+        .student-name { font-weight: 700; color: #1976D2; font-size: 1.15em; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #bbdefb; }
+        
+        .check-group { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+        .check-item { display: flex; flex-direction: column; align-items: center; font-size: 0.75em; color: #666; font-weight: 600; gap: 5px; cursor: pointer; }
+        .check-item input[type="checkbox"] { width: 24px; height: 24px; accent-color: #56ab2f; margin: 0; cursor: pointer; }
+        .check-item.absent input[type="checkbox"] { accent-color: #c62828; } 
+        .check-item-name { max-width: 50px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        .fab { position: fixed; bottom: calc(30px + env(safe-area-inset-bottom)); right: 25px; width: 60px; height: 60px; background: linear-gradient(135deg, #ff9a44 0%, #fc6076 100%); color: white; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 32px; font-weight: 300; box-shadow: 0 6px 16px rgba(252, 96, 118, 0.4); border: none; cursor: pointer; z-index: 100; padding-bottom: 4px; }
+        .footer-logo { text-align: center; padding: 0 0 calc(30px + env(safe-area-inset-bottom)); font-size: 0.75em; color: #d0d0d0; font-weight: 500; letter-spacing: 1px; }
+
+        /* ============================================== */
+        /* 공통 팝업 모달 스타일 */
+        /* ============================================== */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; backdrop-filter: blur(3px); }
+        .modal-content { background: white; width: 85%; max-width: 350px; padding: 25px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); max-height: 85vh; overflow-y: auto; position: relative; transition: all 0.3s ease; }
+        .modal-title { font-weight: 700; margin-bottom: 15px; text-align: center; font-size: 1.2em; color: #333; }
+        
+        .contact-picker-btn { width: 100%; background: #E3F2FD; color: #1976D2; border: 1px solid #BBDEFB; padding: 12px; border-radius: 12px; font-weight: 700; margin-bottom: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.95em; }
+        .info-box { font-size: 0.75em; color: #666; text-align: center; margin-bottom: 20px; line-height: 1.4; word-break: keep-all; background: #f8f9fa; padding: 10px; border-radius: 10px; border: 1px solid #eee; }
+
+        #inquiryMenu { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 5px; }
+        .inquiry-menu-btn { background: #f8f9fa; border: 1px solid #e9ecef; padding: 20px 10px; border-radius: 16px; font-size: 1.05em; font-weight: 700; color: #333; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 4px 6px rgba(0,0,0,0.03); transition: transform 0.1s, background 0.2s; }
+        .inquiry-menu-btn:active { background: #e9ecef; transform: scale(0.96); }
+        .inquiry-menu-icon { font-size: 1.8em; }
+        .inquiry-menu-desc { font-size: 0.75em; color: #777; font-weight: 500; }
+        
+        .list-menu-btn { width: 100%; text-align: left; background: #f8f9fa; border: 1px solid #e9ecef; padding: 16px; border-radius: 12px; font-size: 1.05em; font-weight: 600; color: #333; margin-bottom: 10px; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+        .inquiry-back-btn { background: none; border: none; color: #1976D2; font-weight: 700; font-size: 1em; cursor: pointer; margin-bottom: 15px; padding: 0; display: flex; align-items: center; gap: 5px; }
+        .result-item { background: #fff; border: 1px solid #eee; border-radius: 10px; padding: 12px; margin-bottom: 8px; }
+        .result-item-title { font-weight: 700; color: #2c3e50; font-size: 1.1em; margin-bottom: 5px; display: flex; justify-content: space-between; cursor: pointer; }
+        .result-item-detail { font-size: 0.9em; color: #666; background: #f8f9fa; padding: 10px; border-radius: 8px; margin-top: 8px; display: none; line-height: 1.6; }
+        
+        .modal-profile-area { display: flex; flex-direction: column; align-items: center; margin-bottom: 15px; }
+        .modal-student-img { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 2px solid #56ab2f; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.1); background-color: #f0f0f0; }
+        .upload-hint { font-size: 0.75em; color: #777; margin-top: 5px; }
+        .input-group { margin-bottom: 15px; }
+        .input-group label { display: block; font-size: 0.85em; color: #777; margin-bottom: 6px; font-weight: 500; }
+        .input-group input { width: 100%; padding: 12px; border: 1px solid #e0e0e0; border-radius: 10px; box-sizing: border-box; font-family: inherit; font-size: 1em; }
+        .btn-row { display: flex; gap: 10px; margin-top: 20px; flex-shrink: 0; }
+        .btn { flex: 1; padding: 14px; border: none; border-radius: 12px; font-weight: 700; cursor: pointer; font-size: 1em; }
+        .btn-primary { background: #56ab2f; color: white; }
+        .btn-secondary { background: #e0e0e0; color: #555; }
+        .btn-danger { background: #ffebee; color: #c62828; width: 100%; margin-top: 10px; border: 1px solid #ffcdd2; }
+        
+        .custom-item-list { list-style: none; padding: 0; margin: 15px 0; max-height: 180px; overflow-y: auto; }
+        .custom-item-li { display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; background: #f8f9fa; border-radius: 10px; margin-bottom: 8px; border: 1px solid #eee; }
+        
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; text-align: center; margin-bottom: 10px; }
+        .calendar-day-head { font-weight: 700; font-size: 0.85em; color: #aaa; padding: 5px 0; }
+        .calendar-day-head:first-child { color: #fc6076; }
+        .calendar-cell { padding: 12px 0; border-radius: 10px; cursor: pointer; font-size: 0.95em; font-weight: 500; color: #333; }
+        .calendar-cell.selected { background: #56ab2f; color: white; font-weight: 700; box-shadow: 0 4px 8px rgba(86, 171, 47, 0.3); }
+
+        /* 메모노트 전용 스타일 */
+        .memo-nav-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; justify-content: space-between; }
+        .memo-action-btn { background: #f0f0f0; border: none; padding: 6px 12px; border-radius: 8px; font-size: 0.85em; font-weight: 700; color: #444; cursor: pointer; transition: background 0.2s; }
+        .memo-action-btn:active { background: #e0e0e0; }
+        .memo-action-btn.primary { background: #E8F5E9; color: #2E7D32; border: 1px solid #C8E6C9; flex-grow: 1; }
+        
+        .memo-editor {
+            flex-grow: 1; min-height: 300px; outline: none; overflow-y: auto;
+            font-size: 16px; line-height: 32px; color: #333; padding: 0 8px;
+            background-image: repeating-linear-gradient(transparent, transparent 31px, #e0e0e0 31px, #e0e0e0 32px);
+            background-attachment: local;
+        }
+
+        .format-toolbar {
+            position: absolute; top: 15px; left: 50%; transform: translateX(-50%);
+            background: rgba(30, 30, 30, 0.9); color: white; padding: 6px 15px; border-radius: 20px;
+            display: flex; gap: 15px; z-index: 2000; box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            opacity: 0; pointer-events: none; transition: opacity 0.2s;
+        }
+        .format-toolbar.active { opacity: 1; pointer-events: auto; }
+        .format-toolbar button { background: none; border: none; color: white; font-size: 16px; cursor: pointer; padding: 2px 6px; }
+
+        /* 🖨️ 인쇄용 (PDF) 스타일 */
+        @media screen { #printArea { display: none !important; } }
+        @media print {
+            body { background-color: white; margin: 0; padding: 0; display: block !important; }
+            #app-container, .modal { display: none !important; }
+            @page { size: A4; margin: 15mm; }
+            #printArea { display: block !important; width: 100%; color: black; font-family: 'Noto Sans KR', sans-serif; }
+            .print-title { text-align: center; font-size: 22pt; font-weight: bold; margin-bottom: 5px; }
+            .print-subtitle { text-align: center; font-size: 12pt; margin-bottom: 20px; color: #555; }
+            .print-table { width: 100%; border-collapse: collapse; font-size: 11pt; text-align: center; }
+            .print-table th, .print-table td { border: 1px solid #000; padding: 8px; }
+            .print-table th { background-color: #f0f0f0 !important; font-weight: bold; -webkit-print-color-adjust: exact; }
+            .print-table td { word-break: keep-all; }
+            .t-left { text-align: left !important; padding-left: 10px !important; }
+        }
+    </style>
+</head>
+<body>
+
+<script>
+    // 깨짐 방지 기본 프로필 아이콘
+    const defaultProfileSVG = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2NjY2NjYyI+PHBhdGggZD0iTTEyIDEyYzIuMjEgMCA0LTEuNzkgNC00cy0xLjc5LTQtNC00LTQgMS43OS00IDQgMS43OSA0IDQgNHptMCAyYy0yLjY3IDAtOCAxLjM0LTggNHYyaDE2di0yYzAtMi42Ni01LjMzLTQtOC00eiIvPjwvc3ZnPg==";
+</script>
+
+<div id="app-container">
+    <input type="file" id="teacherProfileInput" style="display:none" accept="image/*" onchange="handleImageUpload(event, 'teacher')">
+    <input type="file" id="studentImageInput" style="display:none" accept="image/*" onchange="handleStudentImageUpload(event)">
+    <input type="file" id="backupFileInput" style="display:none" accept=".json" onchange="handleRestoreData(event)">
+
+    <div class="header" id="mainHeader">
+        <div class="header-top">
+            <div class="title-area">
+                <h2>🌱 <span class="editable" id="schoolName" contenteditable="true" data-placeholder="주일학교"></span> 출석부</h2>
+                <button class="memo-toggle-btn" onclick="openModalSafe('memoModal')">📝 메모노트 작성</button>
+            </div>
+            <div class="teacher-profile">
+                <img id="teacherImg" class="teacher-img" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2NjY2NjYyI+PHBhdGggZD0iTTEyIDEyYzIuMjEgMCA0LTEuNzkgNC00cy0xLjc5LTQtNC00LTQgMS43OS00IDQgMS43OSA0IDQgNHptMCAyYy0yLjY3IDAtOCAxLjM0LTggNHYyaDE2di0yYzAtMi42Ni01LjMzLTQtOC00eiIvPjwvc3ZnPg==" onclick="document.getElementById('teacherProfileInput').click()">
+                <div class="teacher-name editable" id="teacherName" contenteditable="true" data-placeholder="이름/직분"></div>
+            </div>
+        </div>
+
+        <div class="header-controls">
+            <div class="current-date-display" id="dateDisplay" onclick="openCalendar()">날짜 로딩중...</div>
+            <div class="action-btns">
+                <button class="inquiry-btn" onclick="openInquiryModal()">🔍 조회</button>
+                <button class="sms-btn" onclick="openSmsModal()">💬 문자</button>
+                <button class="print-btn" onclick="openPrintModal()">🖨️ 인쇄</button>
+                <button class="backup-btn" onclick="openBackupModal()">💾 저장</button>
+            </div>
+        </div>
+        
+        <div class="class-info">
+            <span class="editable" id="deptName" contenteditable="true" data-placeholder="[무슨]"></span>부 
+            <span class="editable" id="gradeNum" contenteditable="true" data-placeholder="[몇]"></span>학년 
+            <span class="editable" id="classNum" contenteditable="true" data-placeholder="[몇]"></span>반
+        </div>
+    </div>
+
+    <div class="list-container">
+        <div class="summary-header">
+            <div class="attendance-summary" id="attendanceSummary">
+                <span style="color:#2e7d32;">참석: 0명</span> | <span style="color:#c62828;">결석: 0명</span>
+            </div>
+            <button class="setting-btn" onclick="openCustomCheckModal()">⚙️ 항목 설정</button>
+        </div>
+        <div id="studentList"></div>
+    </div>
+
+    <div class="footer-logo">Piltong AI ministry</div>
+    <button class="fab" onclick="openAddModal()">+</button>
+</div>
+
+<div id="printArea"></div>
+
+<div class="modal" id="backupModal">
+    <div class="modal-content">
+        <div class="modal-title">💾 데이터 백업 / 복원</div>
+        <div class="info-box" style="margin-bottom:15px;">
+            모든 학생 명단, 출결, 메모 기록을 파일로 저장하거나<br>기존에 저장된 파일을 다시 불러옵니다.
+        </div>
+        <button class="list-menu-btn" onclick="exportData()" style="border-left: 4px solid #9C27B0; margin-bottom:12px;">⬇️ 내 기기에 백업 파일 저장하기</button>
+        <button class="list-menu-btn" onclick="document.getElementById('backupFileInput').click()" style="border-left: 4px solid #56ab2f;">⬆️ 기존 백업 파일 불러오기</button>
+        <div class="btn-row"><button class="btn btn-secondary" style="width: 100%;" onclick="closeModalSafe('backupModal')">닫기</button></div>
+    </div>
+</div>
+
+<div class="modal" id="memoModal">
+    <div class="modal-content" id="memoContentBox" style="display:flex; flex-direction:column; height: 80vh;">
+        <div class="format-toolbar" id="formatToolbar">
+            <button onclick="formatText('bold')" style="font-weight:900;">B</button>
+            <button onclick="formatText('italic')" style="font-style:italic; font-family:serif;">I</button>
+            <button onclick="formatText('underline')" style="text-decoration:underline;">U</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <div class="modal-title" style="margin:0;">📝 노트</div>
+            <button class="btn btn-secondary" id="memoCloseBtn" style="padding: 6px 12px; width:auto; border-radius:8px;" onclick="closeModalSafe('memoModal')">닫기</button>
+        </div>
+        <div class="memo-nav-btns" id="memoNavBtns">
+            <button class="memo-action-btn" onclick="createNewMemo()">새글 작성</button>
+            <button class="memo-action-btn" onclick="showMemoList()">목록 열기</button>
+            <button class="memo-action-btn primary" onclick="saveCurrentMemo()">디스크에 저장</button>
+        </div>
+        <div id="memoListArea" style="display:none; flex-grow:1; overflow-y:auto; border-top:1px solid #eee; padding-top:10px;"></div>
+        <div id="memoEditor" class="memo-editor" contenteditable="true" placeholder="이곳에 메모를 작성하세요..."></div>
+        <input type="hidden" id="currentMemoId">
+    </div>
+</div>
+
+<div class="modal" id="printModal">
+    <div class="modal-content">
+        <div class="modal-title">🖨️ 보고서 인쇄 (PDF)</div>
+        <div style="text-align: center; font-size: 0.85em; color: #777; margin-bottom: 20px;">
+            출력할 항목 선택 후 <strong>'PDF로 저장'</strong>을 누르세요.
+        </div>
+        <button class="list-menu-btn" onclick="executePrint('attendance')" style="border-left: 4px solid #E65100;">📄 연간 출결 내역 인쇄 (올해 기준)</button>
+        <button class="list-menu-btn" onclick="executePrint('profile')" style="border-left: 4px solid #1976D2;">📄 학생 신상 명부 인쇄</button>
+        <div class="btn-row"><button class="btn btn-secondary" style="width: 100%;" onclick="closeModalSafe('printModal')">닫기</button></div>
+    </div>
+</div>
+
+<div class="modal" id="smsModal">
+    <div class="modal-content">
+        <div class="modal-title">💬 단체 문자 보내기</div>
+        <button class="list-menu-btn" onclick="sendSms('all')" style="border-left: 4px solid #1976D2;">👥 전체 학생에게 보내기</button>
+        <button class="list-menu-btn" onclick="sendSms('present')" style="border-left: 4px solid #2e7d32;">✅ 출석자에게 보내기</button>
+        <button class="list-menu-btn" onclick="sendSms('absent')" style="border-left: 4px solid #c62828;">❌ 결석자에게 보내기</button>
+        <div class="btn-row"><button class="btn btn-secondary" style="width: 100%;" onclick="closeModalSafe('smsModal')">닫기</button></div>
+    </div>
+</div>
+
+<div class="modal" id="inquiryModal">
+    <div class="modal-content" style="display:flex; flex-direction:column; max-height:85vh;">
+        <div class="modal-title" id="inquiryTitle">📊 종합 통계 조회</div>
+        <div id="inquiryMenu">
+            <button class="inquiry-menu-btn" onclick="showNameInquiry()"><span class="inquiry-menu-icon">👤</span><span>이름 조회</span><span class="inquiry-menu-desc">연간 출결</span></button>
+            <button class="inquiry-menu-btn" onclick="showDateInquiry()"><span class="inquiry-menu-icon">📅</span><span>날짜 조회</span><span class="inquiry-menu-desc">특정 주일</span></button>
+            <button class="inquiry-menu-btn" onclick="showPerfectAttendance()"><span class="inquiry-menu-icon">🏆</span><span>개근 조회</span><span class="inquiry-menu-desc">올해 기준</span></button>
+            <button class="inquiry-menu-btn" onclick="showBirthdayInquiry()"><span class="inquiry-menu-icon">🎂</span><span>생일 조회</span><span class="inquiry-menu-desc">월별 생일자</span></button>
+        </div>
+        <div id="inquiryResultArea" style="display:none; flex-grow:1; overflow-y:auto;">
+            <button class="inquiry-back-btn" onclick="backToInquiryMenu()">◀ 메뉴로 돌아가기</button>
+            <div id="inquiryContent"></div>
+        </div>
+        <div class="btn-row"><button class="btn btn-secondary" style="width: 100%;" onclick="closeModalSafe('inquiryModal')">닫기</button></div>
+    </div>
+</div>
+
+<div class="modal" id="customCheckModal">
+    <div class="modal-content">
+        <div class="modal-title">체크 항목 설정</div>
+        <div class="input-group" style="display: flex; gap: 8px;">
+            <input type="text" id="newCheckItemName" placeholder="새 항목 이름 (예: 요절)" style="flex: 1; margin:0;">
+            <button class="btn btn-primary" style="flex: 0 0 70px; padding: 0;" onclick="addCustomItem()">추가</button>
+        </div>
+        <ul class="custom-item-list" id="customItemList"></ul>
+        <div class="btn-row"><button class="btn btn-secondary" style="width: 100%;" onclick="closeModalSafe('customCheckModal')">완료 및 닫기</button></div>
+    </div>
+</div>
+
+<div class="modal" id="addModal">
+    <div class="modal-content">
+        <div class="modal-title">새 학생 등록</div>
+        <button class="contact-picker-btn" onclick="pickContact()">📞 내 폰 연락처에서 불러오기</button>
+        <div class="info-box">💡 <strong>안드로이드(갤럭시)</strong> 전용 기능입니다.<br>아이폰 사용자는 직접 입력해 주세요.</div>
+        <div class="modal-profile-area"><img id="addStudentImgPreview" class="modal-student-img" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2NjY2NjYyI+PHBhdGggZD0iTTEyIDEyYzIuMjEgMCA0LTEuNzkgNC00cy0xLjc5LTQtNC00LTQgMS43OS00IDQgMS43OSA0IDQgNHptMCAyYy0yLjY3IDAtOCAxLjM0LTggNHYyaDE2di0yYzAtMi42Ni01LjMzLTQtOC00eiIvPjwvc3ZnPg==" onclick="triggerStudentImageUpload()"><div class="upload-hint">터치하여 사진 등록</div></div>
+        <div class="input-group"><label>이름</label><input type="text" id="newName"></div>
+        <div class="input-group"><label>전화번호</label><input type="tel" id="newPhone"></div>
+        <div class="input-group"><label>생년월일</label><input type="date" id="newBirth"></div>
+        <div class="btn-row"><button class="btn btn-primary" onclick="addStudent()">등록</button><button class="btn btn-secondary" onclick="closeModalSafe('addModal')">취소</button></div>
+    </div>
+</div>
+
+<div class="modal" id="editModal">
+    <div class="modal-content">
+        <div class="modal-title">학생 정보 수정</div>
+        <input type="hidden" id="editId">
+        <div class="modal-profile-area"><img id="editStudentImgPreview" class="modal-student-img" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2NjY2NjYyI+PHBhdGggZD0iTTEyIDEyYzIuMjEgMCA0LTEuNzkgNC00cy0xLjc5LTQtNC00LTQgMS43OS00IDQgMS43OSA0IDQgNHptMCAyYy0yLjY3IDAtOCAxLjM0LTggNHYyaDE2di0yYzAtMi42Ni01LjMzLTQtOC00eiIvPjwvc3ZnPg==" onclick="triggerStudentImageUpload()"><div class="upload-hint">터치하여 사진 변경</div></div>
+        <div class="input-group"><label>이름</label><input type="text" id="editName"></div>
+        <div class="input-group"><label>전화번호</label><input type="tel" id="editPhone"></div>
+        <div class="input-group"><label>생년월일</label><input type="date" id="editBirth"></div>
+        <div class="btn-row"><button class="btn btn-primary" onclick="updateStudent()">수정</button><button class="btn btn-secondary" onclick="closeModalSafe('editModal')">닫기</button></div>
+        <button class="btn btn-danger" onclick="deleteStudent()">🗑 학생 정보 삭제</button>
+    </div>
+</div>
+
+<div class="modal" id="calendarModal">
+    <div class="modal-content">
+        <div class="modal-title" id="calendarMonthTitle" style="margin-bottom: 5px;"></div>
+        <div class="calendar-grid" id="calendarGrid"></div>
+        <div class="btn-row"><button class="btn btn-secondary" style="width: 100%;" onclick="closeModalSafe('calendarModal')">닫기</button></div>
+    </div>
+</div>
+
+<script>
+    // 1. 에러 차단용 데이터 로더
+    function getSafeJSON(key, defaultValue) {
+        try {
+            const data = localStorage.getItem(key);
+            if (data && data !== 'undefined' && data !== 'null') { return JSON.parse(data); }
+            return defaultValue;
+        } catch (error) { return defaultValue; }
+    }
+
+    let students = getSafeJSON('ss_students_v4', []);
+    if (!Array.isArray(students)) students = [];
+    students = students.filter(s => s && typeof s === 'object' && s.id && s.name);
+
+    let attendance = getSafeJSON('ss_attendance_v4', {}); 
+    if (typeof attendance !== 'object' || attendance === null || Array.isArray(attendance)) attendance = {};
+
+    let customItems = getSafeJSON('ss_customItems_v5', []);
+    if (!Array.isArray(customItems)) customItems = [];
+
+    let customData = getSafeJSON('ss_customData_v5', {});
+    if (typeof customData !== 'object' || customData === null || Array.isArray(customData)) customData = {};
+
+    const todayKST = new Date(new Date().getTime() + (9 * 60 * 60 * 1000)); 
+    let currentSelectedDate = todayKST.toISOString().split('T')[0];
+    let tempStudentImageData = '';
+
+    // 2. 모달 제어기 (뒤로가기 완벽 지원)
+    function openModalSafe(id) {
+        try {
+            document.getElementById(id).style.display = 'flex';
+            window.history.pushState({ modalId: id }, null, '#' + id);
+        } catch(e) {}
+    }
+
+    function closeModalSafe(id) {
+        try {
+            document.getElementById(id).style.display = 'none';
+            if (window.location.hash === '#' + id) {
+                window.history.back();
+            }
+        } catch(e) {}
+    }
+
+    window.addEventListener('popstate', function() {
+        document.querySelectorAll('.modal').forEach(m => m.style.display = 'none');
+        const editor = document.getElementById('memoEditor');
+        if (editor) localStorage.setItem('ss_last_active_memo', editor.innerHTML);
+    });
+
+    // 3. 버튼 전용 래퍼 함수들
+    // 🔥 달력을 열 때 현재 보고 있는 '월'을 추적하기 위한 변수
+    let calendarViewDate = new Date();
+
+    function openCalendar() {
+        const parts = currentSelectedDate.split('-');
+        // 선택된 날짜의 달(1일)로 달력 뷰 초기화
+        calendarViewDate = new Date(parts[0], parseInt(parts[1]) - 1, 1);
+        openModalSafe('calendarModal');
+        renderCalendar();
+    }
+    
+    function openSmsModal() { openModalSafe('smsModal'); }
+    function openPrintModal() {
+        if(students.length === 0) return alert('등록된 학생이 없습니다.');
+        openModalSafe('printModal');
+    }
+    function openBackupModal() { openModalSafe('backupModal'); }
+    function openCustomCheckModal() {
+        renderCustomItemList();
+        openModalSafe('customCheckModal');
+    }
+    function openAddModal() {
+        tempStudentImageData = '';
+        document.getElementById('addStudentImgPreview').src = defaultProfileSVG;
+        document.getElementById('newName').value = '';
+        document.getElementById('newPhone').value = '';
+        document.getElementById('newBirth').value = '';
+        openModalSafe('addModal');
+    }
+
+    // 4. 📝 메모노트 로직
+    let savedMemos = getSafeJSON('ss_memo_list', []);
+
+    document.getElementById('memoEditor').addEventListener('input', function() {
+        localStorage.setItem('ss_last_active_memo', this.innerHTML);
+    });
+
+    document.addEventListener('selectionchange', () => {
+        const selection = window.getSelection();
+        const toolbar = document.getElementById('formatToolbar');
+        const editor = document.getElementById('memoEditor');
+        if (document.getElementById('memoModal').style.display === 'flex' && 
+            selection.rangeCount > 0 && !selection.isCollapsed && editor.contains(selection.anchorNode)) {
+            toolbar.classList.add('active');
+        } else { toolbar.classList.remove('active'); }
+    });
+
+    function formatText(command) {
+        document.execCommand(command, false, null);
+        document.getElementById('memoEditor').focus();
+    }
+
+    function openMemoModal() {
+        document.getElementById('memoListArea').style.display = 'none';
+        document.getElementById('memoEditor').style.display = 'block';
+        document.getElementById('memoEditor').innerHTML = localStorage.getItem('ss_last_active_memo') || '';
+        openModalSafe('memoModal');
+    }
+
+    function closeMemoModal() {
+        localStorage.setItem('ss_last_active_memo', document.getElementById('memoEditor').innerHTML);
+        closeModalSafe('memoModal');
+    }
+
+    function createNewMemo() {
+        document.getElementById('currentMemoId').value = '';
+        document.getElementById('memoEditor').innerHTML = '';
+        localStorage.setItem('ss_last_active_memo', '');
+        document.getElementById('memoListArea').style.display = 'none';
+        document.getElementById('memoEditor').style.display = 'block';
+        document.getElementById('memoEditor').focus();
+    }
+
+    function saveCurrentMemo() {
+        const content = document.getElementById('memoEditor').innerHTML;
+        const plainText = document.getElementById('memoEditor').innerText.trim();
+        if(!plainText) return alert('저장할 내용이 없습니다.');
+
+        const firstLine = plainText.split('\n')[0].trim();
+        const firstThreeWords = firstLine.split(/\s+/).slice(0, 3).join(' ') || '제목없음';
+        
+        const now = new Date();
+        const yy = String(now.getFullYear()).slice(-2);
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        const dateStr = `${yy}${mm}${dd}`; 
+        const displayDate = now.toLocaleString();
+
+        const title = `edu-note-${dateStr}-${firstThreeWords}`;
+        let currentId = document.getElementById('currentMemoId').value;
+
+        if (!currentId) {
+            currentId = Date.now().toString();
+            savedMemos.push({ id: currentId, title: title, content: content, date: displayDate });
+            document.getElementById('currentMemoId').value = currentId;
+        } else {
+            const idx = savedMemos.findIndex(m => m.id === currentId);
+            if(idx > -1) { 
+                savedMemos[idx].title = title; savedMemos[idx].content = content; savedMemos[idx].date = displayDate; 
+            } else { 
+                savedMemos.push({ id: currentId, title: title, content: content, date: displayDate }); 
+            }
+        }
+        localStorage.setItem('ss_memo_list', JSON.stringify(savedMemos));
+        localStorage.setItem('ss_last_active_memo', content);
+        alert(`'${title}'\n메모가 안전하게 저장되었습니다.`);
+    }
+
+    function showMemoList() {
+        const listArea = document.getElementById('memoListArea');
+        const editor = document.getElementById('memoEditor');
+        
+        if (listArea.style.display === 'block') { 
+            listArea.style.display = 'none'; editor.style.display = 'block'; return; 
+        }
+
+        editor.style.display = 'none'; listArea.style.display = 'block'; listArea.innerHTML = '';
+        if(savedMemos.length === 0) return listArea.innerHTML = '<div style="text-align:center; color:#999; padding:20px;">저장된 메모가 없습니다.</div>';
+
+        [...savedMemos].reverse().forEach(m => {
+            listArea.innerHTML += `
+                <div style="padding:15px; border-bottom:1px solid #e0e0e0; cursor:pointer;" onclick="loadMemo('${m.id}')">
+                    <div style="font-weight:bold; color:#2c3e50; font-size:1.05em; margin-bottom:4px;">${m.title}</div>
+                    <div style="font-size:0.8em; color:#888;">${m.date}</div>
+                </div>
+            `;
+        });
+    }
+
+    function loadMemo(id) {
+        const m = savedMemos.find(x => x.id === id);
+        if(m) {
+            document.getElementById('currentMemoId').value = m.id;
+            document.getElementById('memoEditor').innerHTML = m.content;
+            localStorage.setItem('ss_last_active_memo', m.content);
+            document.getElementById('memoListArea').style.display = 'none';
+            document.getElementById('memoEditor').style.display = 'block';
+        }
+    }
+
+
+    // 5. 💾 백업 및 복원 (JSON)
+    function exportData() {
+        try {
+            const appData = {
+                ss_students_v4: localStorage.getItem('ss_students_v4'),
+                ss_attendance_v4: localStorage.getItem('ss_attendance_v4'),
+                ss_customItems_v5: localStorage.getItem('ss_customItems_v5'),
+                ss_customData_v5: localStorage.getItem('ss_customData_v5'),
+                ss_classInfo: localStorage.getItem('ss_classInfo'),
+                ss_bgImage: localStorage.getItem('ss_bgImage'),
+                ss_profileImg: localStorage.getItem('ss_profileImg'),
+                ss_memo_list: localStorage.getItem('ss_memo_list'),
+                ss_last_active_memo: localStorage.getItem('ss_last_active_memo')
+            };
+            const jsonString = JSON.stringify(appData);
+            const blob = new Blob([jsonString], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            
+            const now = new Date();
+            const yy = String(now.getFullYear()).slice(-2);
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            
+            a.href = url;
+            a.download = `edu-출석부-${yy}${mm}${dd}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            closeModalSafe('backupModal');
+        } catch(e) { alert("다운로드에 실패했습니다."); }
+    }
+
+    function handleRestoreData(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const importedData = JSON.parse(e.target.result);
+                if (confirm('🚨 현재 기기에 저장된 데이터가 모두 덮어씌워집니다. 진행하시겠습니까?')) {
+                    for (const key in importedData) {
+                        if (importedData[key] !== null && importedData[key] !== undefined) {
+                            localStorage.setItem(key, importedData[key]);
+                        }
+                    }
+                    alert('✅ 데이터 복원이 완료되었습니다. 화면을 새로고침합니다.');
+                    location.reload(); 
+                }
+            } catch (err) { alert('올바른 백업 파일(JSON)이 아닙니다.'); }
+            event.target.value = '';
+        };
+        reader.readAsText(file);
+    }
+
+
+    // 6. 📅 달력 렌더링 및 이전/다음 달 이동 로직
+    // 🔥 월 변경 함수
+    function changeCalendarMonth(offset) {
+        calendarViewDate.setMonth(calendarViewDate.getMonth() + offset);
+        renderCalendar();
+    }
+
+    function renderCalendar() {
+        const grid = document.getElementById('calendarGrid'); 
+        if(!grid) return;
+        grid.innerHTML = '';
+        ['일', '월', '화', '수', '목', '금', '토'].forEach(d => grid.innerHTML += `<div class="calendar-day-head">${d}</div>`);
+        
+        const titleElem = document.getElementById('calendarMonthTitle');
+        if(titleElem) {
+            // 🔥 이전 달 / 다음 달 화살표 버튼 추가
+            titleElem.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <button onclick="changeCalendarMonth(-1)" style="background:none; border:none; font-size:1.2em; cursor:pointer; color:#56ab2f; padding:0 10px;">◀</button>
+                    <span>${calendarViewDate.getFullYear()}년 ${calendarViewDate.getMonth() + 1}월</span>
+                    <button onclick="changeCalendarMonth(1)" style="background:none; border:none; font-size:1.2em; cursor:pointer; color:#56ab2f; padding:0 10px;">▶</button>
+                </div>
+            `;
+        }
+        
+        const start = new Date(calendarViewDate.getFullYear(), calendarViewDate.getMonth(), 1); 
+        const last = new Date(calendarViewDate.getFullYear(), calendarViewDate.getMonth() + 1, 0);
+        
+        for (let i = 0; i < start.getDay(); i++) grid.innerHTML += '<div></div>';
+        
+        for (let d = 1; d <= last.getDate(); d++) {
+            const dateStr = `${calendarViewDate.getFullYear()}-${String(calendarViewDate.getMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            grid.innerHTML += `<div class="calendar-cell ${dateStr === currentSelectedDate ? 'selected' : ''}" onclick="selectDate('${dateStr}')">${d}</div>`;
+        }
+    }
+
+    function selectDate(dateStr) {
+        currentSelectedDate = dateStr; 
+        const parts = dateStr.split('-');
+        const dObj = new Date(parts[0], parseInt(parts[1]) - 1, parts[2]); 
+        const week = ['일', '월', '화', '수', '목', '금', '토'];
+        
+        const dayElem = document.getElementById('dateDisplay');
+        if(dayElem) dayElem.innerText = `${dateStr} (${week[dObj.getDay()]})`; 
+        closeModalSafe('calendarModal'); 
+        renderList();
+    }
+
+    function renderList() {
+        const listDiv = document.getElementById('studentList'); 
+        if(!listDiv) return;
+        listDiv.innerHTML = '';
+        
+        const dayData = attendance[currentSelectedDate] || {}; 
+        const cDayData = customData[currentSelectedDate] || {};
+        let pCount = 0; let aCount = 0;
+        
+        if (students.length === 0) {
+            listDiv.innerHTML = '<div style="text-align:center; padding:40px 0; color:#999; line-height:1.6;">우측 하단의 <strong style="color:#ff9a44;">+ 버튼</strong>을 눌러<br>학생을 추가해주세요.</div>';
+        }
+
+        students.sort((a,b) => (a.name || '').localeCompare(b.name || '', 'ko')).forEach((s) => {
+            const st = dayData[s.id];
+            const isP = (st === true || st === 'present');
+            const isA = (st === false || st === 'absent');
+            
+            if (isP) pCount++; 
+            if (isA) aCount++;
+            
+            let imgSrc = s.image; if (!imgSrc || imgSrc === 'null' || imgSrc === 'undefined' || imgSrc === '') imgSrc = defaultProfileSVG;
+            
+            let checksHTML = `
+                <label class="check-item">
+                    <span class="check-item-name">출석</span>
+                    <input type="checkbox" ${isP ? 'checked' : ''} onchange="toggleAttendance('${s.id}', 'present')">
+                </label>
+                <label class="check-item absent">
+                    <span class="check-item-name" style="color:#c62828;">결석</span>
+                    <input type="checkbox" ${isA ? 'checked' : ''} onchange="toggleAttendance('${s.id}', 'absent')">
+                </label>
+            `;
+            
+            customItems.forEach(item => { 
+                const isC = (cDayData[s.id] || {})[item] || false; 
+                const safeItem = String(item).replace(/'/g, "\\'");
+                checksHTML += `
+                    <label class="check-item">
+                        <span class="check-item-name">${String(item)}</span>
+                        <input type="checkbox" ${isC ? 'checked' : ''} onchange="toggleCustomCheck('${s.id}', '${safeItem}')">
+                    </label>
+                `; 
+            });
+            
+            listDiv.innerHTML += `
+                <div class="student-card">
+                    <div class="student-info">
+                        <img src="${imgSrc}" class="list-student-img">
+                        <div class="student-text-info">
+                            <span class="student-name" onclick="openEditModal('${s.id}')">${s.name}</span>
+                        </div>
+                    </div>
+                    <div class="check-group">${checksHTML}</div>
+                </div>`;
+        });
+        
+        const sumElem = document.getElementById('attendanceSummary');
+        if(sumElem) sumElem.innerHTML = `<span style="color:#2e7d32;">참석: ${pCount}명</span> | <span style="color:#c62828;">결석: ${aCount}명</span>`;
+    }
+
+    function toggleAttendance(id, type) {
+        if (!attendance[currentSelectedDate]) attendance[currentSelectedDate] = {};
+        let current = attendance[currentSelectedDate][id];
+        if (current === true) current = 'present';
+        if (current === false) current = 'absent';
+        
+        if (current === type) { delete attendance[currentSelectedDate][id]; } 
+        else { attendance[currentSelectedDate][id] = type; }
+        
+        localStorage.setItem('ss_attendance_v4', JSON.stringify(attendance)); renderList();
+    }
+
+    // 7. 🖨️ 인쇄 기능 로직
+    function executePrint(type) {
+        // 인쇄 전 창을 완전히 숨기고 주소록 해시 정리
+        document.getElementById('printModal').style.display = 'none';
+        if (window.location.hash === '#printModal') {
+            window.history.replaceState(null, null, window.location.pathname);
+        }
+        
+        const sElem = document.getElementById('schoolName');
+        const school = sElem ? sElem.innerText : '주일학교';
+        const dept = document.getElementById('deptName').innerText || '';
+        const grade = document.getElementById('gradeNum').innerText || '';
+        const cls = document.getElementById('classNum').innerText || '';
+        const teacher = document.getElementById('teacherName').innerText || '';
+        const classTitle = `${school} ${dept}부 ${grade}학년 ${cls}반`;
+        
+        const printArea = document.getElementById('printArea');
+        if(!printArea) return;
+
+        const sortedStudents = [...students].sort((a,b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+        const todayStr = new Date().toLocaleDateString();
+
+        let html = '';
+        if (type === 'attendance') {
+            const currentYear = new Date().getFullYear().toString();
+            const recordedDates = Object.keys(attendance).filter(date => date.startsWith(currentYear));
+            const totalWeeks = recordedDates.length;
+
+            html = `<div class="print-title">${classTitle} 출결 내역</div><div class="print-subtitle">${currentYear}년 전체 예배일수: ${totalWeeks}주 | 담당교사: ${teacher} | 인쇄일: ${todayStr}</div><table class="print-table"><thead><tr><th>연번</th><th>이름</th><th>출석</th><th>결석</th><th>출석률</th></tr></thead><tbody>`;
+            sortedStudents.forEach((s, idx) => {
+                let pCount = 0; let aCount = 0;
+                recordedDates.forEach(date => { 
+                    const st = attendance[date][s.id];
+                    if(st === true || st === 'present') pCount++; 
+                    if(st === false || st === 'absent') aCount++;
+                });
+                const total = pCount + aCount;
+                const rate = total === 0 ? 0 : Math.round((pCount / total) * 100);
+                html += `<tr><td>${idx + 1}</td><td class="t-left" style="font-weight:bold;">${s.name}</td><td>${pCount}</td><td>${aCount}</td><td>${rate}%</td></tr>`;
+            });
+            html += `</tbody></table><p style="text-align:right; font-size:10pt; color:#555; margin-top:30px;">Piltong AI ministry</p>`;
+        } else if (type === 'profile') {
+            html = `<div class="print-title">${classTitle} 신상 명부</div><div class="print-subtitle">총 인원: ${sortedStudents.length}명 | 담당교사: ${teacher} | 인쇄일: ${todayStr}</div><table class="print-table"><thead><tr><th style="width:10%;">연번</th><th style="width:25%;">이름</th><th style="width:40%;">전화번호</th><th style="width:25%;">생년월일</th></tr></thead><tbody>`;
+            sortedStudents.forEach((s, idx) => { html += `<tr><td>${idx + 1}</td><td class="t-left" style="font-weight:bold;">${s.name}</td><td>${s.phone || '-'}</td><td>${s.birth || '-'}</td></tr>`; });
+            html += `</tbody></table><p style="text-align:right; font-size:10pt; color:#555; margin-top:30px;">Piltong AI ministry</p>`;
+        }
+        printArea.innerHTML = html;
+        
+        setTimeout(() => { try { window.print(); } catch(e){} }, 300);
+    }
+
+    // 8. 📞 연락처 & 문자
+    async function pickContact() {
+        if (!('contacts' in navigator && 'ContactsManager' in window)) return alert("아이폰(iOS) 또는 미지원 환경입니다. 직접 입력해주세요.");
+        try {
+            const contacts = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+            if (contacts.length > 0) {
+                if(contacts[0].name && contacts[0].name.length>0) document.getElementById('newName').value = contacts[0].name[0];
+                if(contacts[0].tel && contacts[0].tel.length>0) document.getElementById('newPhone').value = contacts[0].tel[0]; 
+            }
+        } catch (err) {}
+    }
+
+    function sendSms(type) {
+        const dayData = attendance[currentSelectedDate] || {}; 
+        let targetPhones = [];
+        
+        students.forEach(s => {
+            if (!s.phone) return; 
+            const st = dayData[s.id];
+            const isP = (st === true || st === 'present');
+            const isA = (st === false || st === 'absent');
+            
+            if (type === 'all') targetPhones.push(s.phone); 
+            else if (type === 'present' && isP) targetPhones.push(s.phone); 
+            else if (type === 'absent' && isA) targetPhones.push(s.phone);
+        });
+        
+        if (targetPhones.length === 0) return alert('해당 조건에 연락처가 등록된 학생이 없습니다.');
+        
+        if(confirm(`총 ${targetPhones.length}명에게 문자를 보냅니다.`)) { 
+            closeModalSafe('smsModal');
+            window.location.href = `sms:${targetPhones.join(',')}`; 
+        }
+    }
+
+    // 9. 📊 종합 조회(통계)
+    function openInquiryModal() { backToInquiryMenu(); openModalSafe('inquiryModal'); }
+    function backToInquiryMenu() { document.getElementById('inquiryMenu').style.display = 'grid'; document.getElementById('inquiryResultArea').style.display = 'none'; document.getElementById('inquiryTitle').innerText = '📊 종합 통계 조회'; }
+    function showResultArea(title, htmlContent) { document.getElementById('inquiryMenu').style.display = 'none'; document.getElementById('inquiryResultArea').style.display = 'block'; document.getElementById('inquiryTitle').innerText = title; document.getElementById('inquiryContent').innerHTML = htmlContent; }
+
+    function showNameInquiry() {
+        if(students.length===0) return alert('학생이 없습니다.');
+        const currentYear = new Date().getFullYear().toString();
+        const recordedDates = Object.keys(attendance).filter(date => date.startsWith(currentYear)); 
+        const sortedStudents = [...students].sort((a,b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+        
+        let html = `<div style="font-size:0.85em; color:#666; margin-bottom:15px;">기록된 총 예배: <strong>${recordedDates.length}주</strong></div>`;
+        sortedStudents.forEach(s => {
+            let pCount = 0; let aCount = 0;
+            recordedDates.forEach(date => { 
+                const st = attendance[date][s.id];
+                if(st === true || st === 'present') pCount++; 
+                if(st === false || st === 'absent') aCount++;
+            });
+            const total = pCount + aCount;
+            const rate = total === 0 ? 0 : Math.round((pCount / total) * 100);
+            html += `<div class="result-item"><div class="result-item-title" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'block' ? 'none' : 'block'"><span>${s.name}</span><span style="font-size:0.85em; color:#1976D2;">▼</span></div><div class="result-item-detail" style="line-height:1.6;">출석: <strong style="color:#2e7d32;">${pCount}주</strong> / 결석: <strong style="color:#c62828;">${aCount}주</strong><br>출석률: <strong>${rate}%</strong></div></div>`;
+        });
+        showResultArea('👤 연간 출결 현황', html);
+    }
+
+    function showDateInquiry() {
+        let html = `<div style="text-align:center; margin-bottom:20px;"><input type="date" id="inquiryDateSelect" value="${currentSelectedDate}" style="padding:10px; border:1px solid #ccc; border-radius:8px; width:100%; box-sizing:border-box; margin-bottom:10px;"><button class="btn btn-primary" style="width:100%;" onclick="executeDateInquiry()">조회하기</button></div><div id="dateInquiryResult"></div>`;
+        showResultArea('📅 날짜별 조회', html);
+    }
+    
+    function executeDateInquiry() {
+        const dateInput = document.getElementById('inquiryDateSelect');
+        const dateStr = dateInput ? dateInput.value : ''; 
+        if(!dateStr) return;
+        
+        const dayData = attendance[dateStr] || {}; 
+        const pNames = []; const aNames = [];
+        
+        students.forEach(s => { 
+            const st = dayData[s.id];
+            if(st === true || st === 'present') pNames.push(s.name); 
+            else if(st === false || st === 'absent') aNames.push(s.name); 
+        });
+        
+        const resHtml = `<div style="background:#e8f5e9; padding:15px; border-radius:10px; margin-bottom:10px;"><div style="font-weight:bold; color:#2e7d32;">✅ 출석 (${pNames.length}명)</div><div>${pNames.length>0 ? pNames.join(', ') : '없음'}</div></div><div style="background:#ffebee; padding:15px; border-radius:10px;"><div style="font-weight:bold; color:#c62828;">❌ 결석 (${aNames.length}명)</div><div>${aNames.length>0 ? aNames.join(', ') : '없음'}</div></div>`;
+        document.getElementById('dateInquiryResult').innerHTML = resHtml;
+    }
+
+    function showPerfectAttendance() {
+        const currentYear = new Date().getFullYear().toString();
+        const recordedDates = Object.keys(attendance).filter(date => date.startsWith(currentYear)); 
+        const totalWeeks = recordedDates.length;
+        
+        if(totalWeeks===0) return showResultArea('🏆 개근 학생', '<div style="text-align:center; padding:20px;">기록이 없습니다.</div>');
+        
+        const perfectStudents = [];
+        students.forEach(s => { 
+            let pCount = 0; 
+            recordedDates.forEach(date => { 
+                const st = attendance[date][s.id];
+                if(st === true || st === 'present') pCount++; 
+            }); 
+            if(pCount === totalWeeks && totalWeeks > 0) perfectStudents.push(s.name); 
+        });
+        
+        let html = `<div style="text-align:center; margin-bottom:15px;">총 ${totalWeeks}주 출석완료</div>`;
+        if(perfectStudents.length === 0) html += `<div style="text-align:center; color:#c62828; font-weight:bold;">개근자가 없습니다.</div>`; 
+        else { html += `<div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:center;">`; perfectStudents.sort().forEach(name => { html += `<div style="background:#fff9c4; padding:10px 20px; border-radius:20px; font-weight:bold; color:#f57f17;">🎖 ${name}</div>`; }); html += `</div>`; }
+        showResultArea('🏆 개근 학생', html);
+    }
+
+    function showBirthdayInquiry() {
+        const today = new Date(); const curMonth = today.getMonth() + 1; const prevMonth = curMonth === 1 ? 12 : curMonth - 1; const nextMonth = curMonth === 12 ? 1 : curMonth + 1;
+        const getBirthdays = (m) => students.filter(s => s.birth && parseInt(s.birth.split('-')[1], 10) === m).sort((a,b) => parseInt(a.birth.split('-')[2], 10) - parseInt(b.birth.split('-')[2], 10));
+        const renderBlock = (title, m, isC) => {
+            const list = getBirthdays(m);
+            let h = `<div style="border:1px solid ${isC?'#a8e063':'#eee'}; background:${isC?'#f1f8e9':'#fff'}; border-radius:10px; padding:15px; margin-bottom:12px;"><div style="font-weight:bold; font-size:1.1em; color:${isC?'#2e7d32':'#333'}; margin-bottom:10px; border-bottom:1px solid #eee; padding-bottom:5px;">${title} (${m}월)</div>`;
+            if(list.length===0) h += `<div style="color:#999; font-size:0.9em;">해당 월 생일자가 없습니다.</div>`; 
+            else { list.forEach(s => { h += `<div style="margin-bottom:5px;"><strong>${parseInt(s.birth.split('-')[2], 10)}일</strong> - ${s.name}</div>`; }); }
+            return h + `</div>`;
+        };
+        showResultArea('🎂 생일자 조회', renderBlock('지난 달', prevMonth, false) + renderBlock('이번 달', curMonth, true) + renderBlock('다음 달', nextMonth, false));
+    }
+
+    // 10. 기타 초기 설정 및 이미지 처리
+    function handleImageUpload(event, type) { 
+        const file = event.target.files[0]; if (!file) return; const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = new Image(); img.onload = function() {
+                const canvas = document.createElement('canvas'); const MAX = 200; 
+                let w = img.width; let h = img.height; if (w > MAX) { h *= MAX/w; w = MAX; }
+                canvas.width = w; canvas.height = h; canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+                if (type === 'teacher') { document.getElementById('teacherImg').src = dataUrl; localStorage.setItem('ss_profileImg', dataUrl); }
+            }; img.src = e.target.result;
+        }; reader.readAsDataURL(file);
+    }
+    function triggerStudentImageUpload() { document.getElementById('studentImageInput').click(); }
+    function handleStudentImageUpload(event) {
+        const file = event.target.files[0]; if (!file) return; const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = new Image(); img.onload = function() {
+                const canvas = document.createElement('canvas'); let w = img.width; let h = img.height; if (w > 150) { h *= 150/w; w = 150; }
+                canvas.width = w; canvas.height = h; canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                tempStudentImageData = canvas.toDataURL('image/jpeg', 0.7);
+                if(document.getElementById('addModal').style.display === 'flex') document.getElementById('addStudentImgPreview').src = tempStudentImageData;
+                else if(document.getElementById('editModal').style.display === 'flex') document.getElementById('editStudentImgPreview').src = tempStudentImageData;
+            }; img.src = e.target.result;
+        }; reader.readAsDataURL(file);
+    }
+
+    function renderCustomItemList() {
+        const list = document.getElementById('customItemList'); list.innerHTML = '';
+        if(customItems.length === 0) list.innerHTML = '<li style="text-align:center; color:#999; padding:10px;">항목 없음</li>';
+        customItems.forEach((item, idx) => { list.innerHTML += `<li class="custom-item-li"><span>${item}</span><button class="custom-item-del" onclick="deleteCustomItem(${idx})">✕</button></li>`; });
+    }
+    function addCustomItem() {
+        const val = document.getElementById('newCheckItemName').value.trim(); if(!val || customItems.includes(val)) return;
+        customItems.push(val); localStorage.setItem('ss_customItems_v5', JSON.stringify(customItems));
+        document.getElementById('newCheckItemName').value = ''; renderCustomItemList(); renderList();
+    }
+    function deleteCustomItem(idx) { if(confirm(`삭제하시겠습니까?`)) { customItems.splice(idx, 1); localStorage.setItem('ss_customItems_v5', JSON.stringify(customItems)); renderCustomItemList(); renderList(); } }
+    function toggleCustomCheck(id, item) {
+        if (!customData[currentSelectedDate]) customData[currentSelectedDate] = {}; if (!customData[currentSelectedDate][id]) customData[currentSelectedDate][id] = {};
+        customData[currentSelectedDate][id][item] = !customData[currentSelectedDate][id][item]; localStorage.setItem('ss_customData_v5', JSON.stringify(customData));
+    }
+
+    function loadSavedData() {
+        try {
+            const info = getSafeJSON('ss_classInfo', null);
+            if (info) { 
+                const sElem = document.getElementById('schoolName'); if(sElem) sElem.innerText = info.school || '주일학교'; 
+                const dElem = document.getElementById('deptName'); if(dElem) dElem.innerText = info.dept || ''; 
+                const gElem = document.getElementById('gradeNum'); if(gElem) gElem.innerText = info.grade || ''; 
+                const cElem = document.getElementById('classNum'); if(cElem) cElem.innerText = info.cls || ''; 
+                const tElem = document.getElementById('teacherName'); if(tElem) tElem.innerText = info.teacher || ''; 
+            }
+        } catch(e){}
+
+        document.querySelectorAll('.editable').forEach(el => { 
+            el.addEventListener('blur', saveClassInfo); 
+            el.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } }); 
+        });
+        
+        try {
+            let profileImg = localStorage.getItem('ss_profileImg'); 
+            if (!profileImg || profileImg === 'null' || profileImg === 'undefined' || profileImg === '') { profileImg = defaultProfileSVG; }
+            const tImg = document.getElementById('teacherImg');
+            if(tImg) tImg.src = profileImg;
+        } catch(e){}
+    }
+    
+    function saveClassInfo() {
+        const info = { 
+            school: document.getElementById('schoolName').innerText.trim(), 
+            dept: document.getElementById('deptName').innerText.trim(), 
+            grade: document.getElementById('gradeNum').innerText.trim(), 
+            cls: document.getElementById('classNum').innerText.trim(), 
+            teacher: document.getElementById('teacherName').innerText.trim() 
+        }; 
+        localStorage.setItem('ss_classInfo', JSON.stringify(info));
+    }
+
+    // 앱 실행 구동기
+    window.onload = () => { 
+        try { loadSavedData(); } catch(e) { console.error("초기 로딩 에러 무시"); }
+        try { selectDate(currentSelectedDate); } catch(e) { console.error("날짜 렌더링 에러 무시"); }
+    };
+</script>
+</body>
+</html>
